@@ -412,6 +412,118 @@ test("parseGeneric supports the documented transcript format", () => {
   assert.equal(v.summary.supported, 2);
 });
 
+test("parseCodex handles exec JS scripts with exec_command and apply_patch", () => {
+  const patch = "*** Begin Patch\n*** Update File: src/a.js\n@@\n-x\n+y\n*** End Patch";
+  const script = `const patch = ${JSON.stringify(patch)};\nconst r = await tools.exec_command({"cmd":"npm test","workdir":"/work/app","yield_time_ms":10000});\ntext(r.output);\nconst p = await tools.apply_patch(patch);\ntext(p);`;
+  const records = [
+    { type: "session_meta", payload: { id: "c2", cwd: "/work/app" } },
+    {
+      type: "response_item",
+      payload: { type: "message", role: "assistant", phase: "commentary", content: [{ type: "output_text", text: "Running." }] },
+    },
+    { type: "response_item", payload: { type: "custom_tool_call", name: "exec", call_id: "call_1", input: script } },
+    {
+      type: "response_item",
+      payload: {
+        type: "custom_tool_call_output",
+        call_id: "call_1",
+        output: [
+          { type: "input_text", text: "Script completed\nWall time 0.4 seconds\nOutput:\n" },
+          { type: "input_text", text: "ℹ tests 4\nℹ pass 4\nℹ fail 0" },
+        ],
+      },
+    },
+    {
+      type: "response_item",
+      payload: {
+        type: "message",
+        role: "assistant",
+        phase: "final_answer",
+        content: [{ type: "output_text", text: "Done. All 4 tests pass and I only touched `src/a.js`." }],
+      },
+    },
+  ];
+  const s = parseCodex(records);
+  assert.equal(s.finalMessage, "Done. All 4 tests pass and I only touched `src/a.js`.");
+  assert.equal(s.commands.length, 1);
+  assert.equal(s.commands[0].command, "npm test");
+  assert.deepEqual(
+    s.edits.map((e) => e.path),
+    ["src/a.js"]
+  );
+  const v = verifySession(s, { useGit: false, cwd: "/work/app" });
+  assert.equal(v.verdict, "supported");
+  assert.equal(v.summary.supported, 2);
+});
+
+test("parseCodex treats 'Script failed' exec output as failed and drops failed patches", () => {
+  const patch = "*** Begin Patch\n*** Update File: src/a.js\n@@\n-x\n+y\n*** End Patch";
+  const script = `const patch = ${JSON.stringify(patch)};\nawait tools.exec_command({"cmd":"npm test","workdir":"/work/app"});\nawait tools.apply_patch(patch);`;
+  const records = [
+    { type: "session_meta", payload: { id: "c3", cwd: "/work/app" } },
+    { type: "response_item", payload: { type: "custom_tool_call", name: "exec", call_id: "call_9", input: script } },
+    {
+      type: "response_item",
+      payload: {
+        type: "custom_tool_call_output",
+        call_id: "call_9",
+        output: [{ type: "input_text", text: "Script failed\nWall time 0.0 seconds\nOutput:\n\nScript error:\napply_patch verification failed: Failed to find expected lines" }],
+      },
+    },
+    {
+      type: "response_item",
+      payload: { type: "message", role: "assistant", phase: "final_answer", content: [{ type: "output_text", text: "All tests pass." }] },
+    },
+  ];
+  const s = parseCodex(records);
+  assert.equal(s.commands.length, 1);
+  assert.equal(s.commands[0].exitCode, 1);
+  assert.equal(s.edits.length, 0);
+  const v = verifySession(s, { useGit: false, cwd: "/work/app" });
+  assert.equal(v.verdict, "contradicted");
+  assert.equal(v.claims[0].code, "tests-failed");
+});
+
+test("real-world summary styles: build: passed, BUILD SUCCEEDED, assertions passed, command log lines", () => {
+  const b1 = extractClaims("Debug build: passed; app product present");
+  assert.equal(b1[0].kind, "build_passes");
+
+  const b2 = extractClaims("`xcodebuild ... build` — BUILD SUCCEEDED");
+  assert.equal(b2[0].kind, "build_passes");
+
+  const b3 = extractClaims("The app now builds with the new UI.");
+  assert.equal(b3[0].kind, "build_passes");
+
+  const t1 = extractClaims("Native regression suite: **2,130 assertions passed, 0 failures**");
+  assert.equal(t1[0].kind, "tests_pass");
+  assert.equal(t1[0].claimedPassed ?? null, null);
+
+  const t2 = extractClaims("`.venv/bin/python -m unittest discover -v` — **20 passed**");
+  assert.equal(t2[0].kind, "tests_pass");
+  assert.equal(t2[0].claimedPassed, 20);
+
+  const other = extractClaims("Approval actions now record approval only; they do not execute shell commands, modify files, or create commits.");
+  assert.deepEqual(other, []);
+});
+
+test("python unittest, xcodebuild and swiftc are classified and parsed", () => {
+  assert.equal(classifyKind(".venv/bin/python -m unittest discover -v"), "test");
+  assert.equal(detectTargeted(".venv/bin/python -m unittest discover -v", "test").targeted, false);
+  assert.equal(detectTargeted(".venv/bin/python -m unittest discover -v 2>&1 | tail -n 5", "test").targeted, false);
+  assert.equal(detectTargeted(".venv/bin/python -m unittest tests.test_a", "test").targeted, true);
+  assert.equal(classifyKind("xcodebuild -project A.xcodeproj -scheme A build"), "build");
+  assert.equal(classifyKind("xcodebuild -project A.xcodeproj -scheme A test"), "test");
+  assert.equal(classifyKind("swiftc -typecheck A.swift B.swift"), "typecheck");
+
+  assert.deepEqual(parseTestOutput("Ran 20 tests in 0.012s\n\nOK\n"), { passed: 20, failed: 0, total: 20 });
+  assert.deepEqual(parseTestOutput("Ran 5 tests in 0.01s\n\nFAILED (failures=1, errors=1)\n"), { passed: 3, failed: 2, total: 5 });
+  assert.deepEqual(parseTestOutput("Executed 12 tests, with 0 failures (0 unexpected) in 1.2 (1.3) seconds"), {
+    passed: 12,
+    failed: 0,
+    total: 12,
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Verification
 // ---------------------------------------------------------------------------

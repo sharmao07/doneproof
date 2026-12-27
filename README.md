@@ -234,7 +234,7 @@ Run it on your own history, publish the numbers, and let the data speak for the 
 | Agent | Where doneproof looks | Format |
 | --- | --- | --- |
 | **Claude Code** | `~/.claude/projects/<encoded-cwd>/*.jsonl` | Session JSONL (`type: "assistant"`, `tool_use`, `tool_result`) |
-| **Codex CLI** | `~/.codex/sessions/**/rollout-*.jsonl` | Rollout JSONL (`session_meta`, `response_item`: `message`, `function_call`, `custom_tool_call`/`apply_patch`) |
+| **Codex CLI / Desktop** | `~/.codex/sessions/**/rollout-*.jsonl` | Rollout JSONL (`session_meta`, `response_item`: `message` incl. `final_answer` phase, `function_call`, `custom_tool_call` with `apply_patch` and JS `exec` scripts using `tools.exec_command` / `tools.apply_patch`) |
 | **Any other agent** | Path you pass to `verify` | Generic JSONL (below) |
 
 ### Generic transcript format
@@ -302,7 +302,7 @@ doneproof reads local files (`~/.claude/projects`, `~/.codex/sessions`, your git
 ```bash
 git clone https://github.com/sharmao07/doneproof.git
 cd doneproof
-npm test                       # node --test, 40 tests, zero dependencies
+npm test                       # node --test, 44 tests, zero dependencies
 node bin/doneproof.js demo
 node bin/doneproof.js demo --svg assets/receipt.svg
 ```

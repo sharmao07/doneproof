@@ -1,6 +1,6 @@
 {
   "name": "doneproof",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Your agent said 'done'. Show the receipt. Deterministic claim-vs-evidence checker for AI coding sessions.",
   "type": "module",
   "bin": {

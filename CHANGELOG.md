@@ -2,6 +2,25 @@
 
 All notable changes to doneproof are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-28
+
+Real-world Codex Desktop / CLI sessions support, validated against actual session logs.
+
+### Added
+
+- Codex `exec` tool support: extracts `tools.exec_command({...})` commands and `tools.apply_patch(patch)` edits from the JS script Codex Desktop/CLI writes, including literal and variable patch arguments.
+- Codex `final_answer` phase messages are preferred as the agent's final message (commentary messages are ignored).
+- Exit inference when a wrapper exposes no exit code: `Script failed` → failure; parsed test counts with 0 failures / `** TEST SUCCEEDED **` → pass; `** BUILD SUCCEEDED **` / `** BUILD FAILED **` → build result.
+- Test runners: `python -m unittest`, `xcodebuild test`, `mvn`/`gradle`/`ant test`.
+- Build/typecheck commands: `xcodebuild … build`, `swiftc -typecheck`.
+- Output parsers: unittest (`Ran 20 tests … OK`), Xcode (`Executed 12 tests, with 0 failures`).
+- Claim phrasings seen in real summaries: `Debug build: passed`, `BUILD SUCCEEDED`, `… now builds`, `2,130 assertions passed, 0 failures`, and verification-log lines like `` `pytest -q` — 20 passed ``.
+- Piped commands are parsed by their runner segment (`pytest -q | tail` stays a full-suite run), and unittest `-m` is no longer mistaken for a scoping flag.
+
+### Fixed
+
+- Trailing blank line in the "Agent Honesty Report" when no contradicted claims exist.
+
 ## [0.1.0] - 2026-12-28
 
 Initial release.
