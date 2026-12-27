@@ -1,0 +1,37 @@
+{
+  "name": "doneproof",
+  "version": "0.1.0",
+  "description": "Your agent said 'done'. Show the receipt. Deterministic claim-vs-evidence checker for AI coding sessions.",
+  "type": "module",
+  "bin": {
+    "doneproof": "./bin/doneproof.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "skill",
+    "action.yml",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "ai-agents",
+    "claude-code",
+    "codex",
+    "verification",
+    "honesty",
+    "coding-agents",
+    "cli",
+    "zero-dependencies"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sharmao07/doneproof.git"
+  }
+}

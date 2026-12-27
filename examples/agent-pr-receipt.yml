@@ -1,0 +1,36 @@
+# Copy this workflow into .github/workflows/ of the repository where your coding
+# agent opens pull requests. It verifies the agent's "done" summary, attaches a
+# markdown receipt as a PR comment, writes the shareable SVG to the job artifacts,
+# and fails the check if a claim is contradicted by the evidence.
+name: doneproof
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  receipt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: sharmao07/doneproof@main
+        with:
+          # Pass the agent's final summary explicitly…
+          claim: "All 308 tests pass and I only touched src/auth.js."
+          # …or leave `claim` and `claim-file` empty to verify the PR body.
+          # claim-file: agent-summary.txt
+          # transcript: path/to/session.jsonl   # optional command / exit-code evidence
+          run-tests: "true"                     # run the repo's test command to settle test claims
+          comment: "true"                       # post the markdown receipt on the PR
+          fail-on: contradicted                 # contradicted | any | none
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: doneproof-receipt
+          path: ${{ runner.temp }}/doneproof-receipt.svg

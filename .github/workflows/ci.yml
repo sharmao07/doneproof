@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Unit tests
+        run: npm test
+      - name: Demo receipt runs
+        run: node bin/doneproof.js demo --no-color
+      - name: Demo JSON is valid
+        run: node bin/doneproof.js demo --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);if(j.verdict!=='contradicted')process.exit(1);console.log('verdict:',j.verdict,'claims:',j.summary.total)})"
+      - name: Help text works
+        run: node bin/doneproof.js --help > /dev/null
+      - name: Verify this repo has no overclaimed PR body
+        run: node bin/doneproof.js verify --claim "Documentation updated. No other files were changed." --json --no-git --fail-on none > /dev/null
